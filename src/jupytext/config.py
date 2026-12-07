@@ -16,7 +16,6 @@ from traitlets import Bool, Dict, Enum, Float, List, Unicode, Union
 from traitlets.config import Configurable
 from traitlets.config.loader import PyFileConfigLoader
 from traitlets.traitlets import TraitError
-import typing
 from .formats import (
     NOTEBOOK_EXTENSIONS,
     get_formats_from_notebook_metadata,
@@ -111,6 +110,12 @@ class JupytextConfiguration(Configurable):
     )
 
     default_cell_metadata_filter = Unicode("", help="Deprecated. Use 'cell_metadata_filter' instead", config=True)
+
+    cell_id_to_title = Bool(
+        False,
+        help="Store cell IDs in the cell marker titles of light, percent and hydrogen scripts",
+        config=True,
+    )
 
     comment_magics = Enum(
         values=[True, False],
@@ -318,7 +323,7 @@ def find_global_jupytext_configuration_file():
     return None
 
 
-def find_jupytext_configuration_file(path: typing.Union[str, Path], search_parent_dirs=True) -> str:
+def find_jupytext_configuration_file(path: str | Path, search_parent_dirs=True) -> str:
     """Return the first jupytext configuration file in the current directory, or any parent directory"""
 
     path = Path(path).absolute()
@@ -331,7 +336,7 @@ def find_jupytext_configuration_file(path: typing.Union[str, Path], search_paren
 
     pyproject_path = path / PYPROJECT_FILE
     if pyproject_path.is_file():
-        with pyproject_path.open() as stream:
+        with pyproject_path.open(encoding="utf-8") as stream:
             doc = tomllib.loads(stream.read())
             if doc.get("tool", {}).get("jupytext") is not None:
                 return str(pyproject_path)
@@ -453,11 +458,13 @@ def validate_jupytext_configuration_file(config_file, config_dict):
     return config
 
 
-def notebook_formats(nbk, config, path, fallback_on_current_fmt=True):
+def notebook_formats(nbk, config, path, fallback_on_current_fmt=True, *, use_metadata_formats=True):
     """Return the list of formats for the current notebook"""
     metadata = nbk.get("metadata")
     jupytext_metadata = metadata.get("jupytext", {})
-    formats = jupytext_metadata.get("formats") or metadata.get("jupytext_formats")
+    formats = None
+    if use_metadata_formats:
+        formats = jupytext_metadata.get("formats") or metadata.get("jupytext_formats")
 
     if formats:
         formats = long_form_multiple_formats(formats, metadata, auto_ext_requires_language_info=False)

@@ -4,11 +4,19 @@ run-name: Build package
 on:
   workflow_call:
     inputs:
+      check-release-tag:
+        type: boolean
+        default: false
+        description: Require the Git tag to match the package version
       upload:
         type: boolean
         required: false
         default: false
         description: Upload build artifacts
+      upload-test-wheel:
+        type: boolean
+        default: false
+        description: Share the wheel containing the prebuilt extension with test jobs
       ref:
         type: string
         description: Tag to build
@@ -26,12 +34,22 @@ jobs:
           persist-credentials: false
 
       - name: Install pixi
-        uses: prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e # v0.10.2
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.68.0
+          pixi-version: v0.84.2
           cache: true
           activate-environment: default
           environments: "default build"
+
+      - name: Check release tag
+        if: inputs.check-release-tag
+        shell: bash
+        run: |
+          version="$(hatch version)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Release tag '$GITHUB_REF_NAME' does not match package version '$version' (expected 'v$version')."
+            exit 1
+          fi
 
       - name: Build JupyterLab extension
         run: pixi run -e build build-labextension
@@ -39,8 +57,17 @@ jobs:
       - name: Build package
         run: HATCH_BUILD_HOOKS_ENABLE=true hatch build
 
+      - name: Upload wheel for tests
+        if: inputs.upload-test-wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jupytext-test-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          overwrite: true
+
       - name: Archive build artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist

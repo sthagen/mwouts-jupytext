@@ -8,8 +8,16 @@ permissions:
   contents: read
 
 jobs:
+  zizmor:
+    uses: $/.github/workflows/step_zizmor.yml
+    with:
+      upload-sarif: false
+
   build:
-    uses: ./.github/workflows/step_build.yml
+    needs: [ zizmor ]
+    uses: $/.github/workflows/step_build.yml
+    with:
+      check-release-tag: true
 
   publish:
     needs: [ build ]
@@ -30,9 +38,9 @@ jobs:
           persist-credentials: false
 
       - name: Install pixi
-        uses: prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e # v0.10.2
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.68.0
+          pixi-version: v0.84.2
           cache: true
           activate-environment: true
 
@@ -40,4 +48,4 @@ jobs:
         run: HATCH_BUILD_HOOKS_ENABLE=true hatch build
 
       - name: Publish
-        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
